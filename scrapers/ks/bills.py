@@ -235,13 +235,13 @@ class KSBillScraper(Scraper):
                     continue
                 action = re.sub(r"\s+", " ", msg_els[0].text_content().strip())
 
-                date_tds = row.xpath('.//td[@data-label="Date"]/text()')
-                if not date_tds:
+                # a hearing's date is a link to the hearing
+                date_str = row.xpath('normalize-space(.//td[@data-label="Date"])')
+                if not date_str:
                     self.logger.warning(
                         f"No date found for action row {action} for {bill}"
                     )
                     continue
-                date_str = date_tds[0].strip()
                 try:
                     date = dateutil.parser.parse(date_str).strftime("%Y-%m-%d")
                 except Exception:
