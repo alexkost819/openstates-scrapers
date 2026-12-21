@@ -245,8 +245,29 @@ class BillDetail(HtmlPage):
             self.process_summary()
             self.process_citations()
         yield self.input  # the bill, now augmented
-        yield HouseSearchPage(self.input)
         yield from self.process_votes()
+        if self.may_have_house_committee_votes():
+            yield HouseSearchPage(self.input)
+
+    def may_have_house_committee_votes(self):
+        # Looking for them takes two flhouse.gov requests per bill, and most
+        # bills never come up in a House committee.
+        history = self.root.xpath("//div[@id = 'tabBodyBillHistory']//tbody/tr")
+        if not history:
+            return True
+        # A House committee votes on its own bill before filing it, so that vote
+        # isn't in the bill's history (e.g. 2026 HB 7025).
+        if self.input.identifier.startswith("H") and any(
+            s["entity_type"] == "organization" for s in self.input.sponsorships
+        ):
+            return True
+        return any(
+            tr.xpath("string(td[2])") == "House"
+            and re.search(
+                r"agenda|favorable|reported|yeas", tr.xpath("string(td[3])"), re.I
+            )
+            for tr in history
+        )
 
     def process_sponsors(self):
         sponsor = self.root.xpath(
